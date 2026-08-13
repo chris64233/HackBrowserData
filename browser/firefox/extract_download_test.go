@@ -2,6 +2,7 @@ package firefox
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,6 +32,20 @@ func TestExtractDownloads(t *testing.T) {
 	// Verify field mapping
 	assert.Equal(t, "/tmp/new.pdf", got[0].TargetPath)
 	assert.False(t, got[0].StartTime.IsZero())
+}
+
+func TestExtractDownloadsEndTimeUsesMilliseconds(t *testing.T) {
+	const endTimeMillis = int64(1705314600987)
+	path := createTestDB(t, "places.sqlite", []string{mozPlacesSchema, mozAnnosSchema},
+		insertMozPlace(1, "https://example.com/archive.zip", "Archive", 0, 0),
+		insertMozAnno(1, `/tmp/archive.zip,{"fileSize":2048,"endTime":1705314600987}`, 1705314599000000),
+	)
+
+	got, err := extractDownloads(path)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+
+	assert.Equal(t, time.UnixMilli(endTimeMillis).UTC(), got[0].EndTime)
 }
 
 func TestCountDownloads(t *testing.T) {
